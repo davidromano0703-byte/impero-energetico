@@ -22,7 +22,7 @@ io.on('connection', (socket) => {
     x: (Math.random() - 0.5) * 12,
     z: (Math.random() - 0.5) * 12,
     ry: 0,
-    color: [0.25, 0.72, 0.31],
+    color: { r: 0.25, g: 0.72, b: 0.31 },
     score: 0
   };
 
@@ -60,7 +60,7 @@ io.on('connection', (socket) => {
     const p = players[socket.id];
     if (!p) return;
     if (d.name && typeof d.name === 'string') p.name = d.name.trim().slice(0, 14);
-    if (Array.isArray(d.color)) p.color = d.color;
+    if (d.color) p.color = d.color;
     io.emit('profileUpdated', { id: socket.id, name: p.name, color: p.color });
   });
 

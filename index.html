@@ -1,0 +1,139 @@
+<!DOCTYPE html>
+<html lang="it">
+<head>
+  <meta charset="UTF-8" />
+  <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
+  <title>Impero Energetico - Multiplayer Idle</title>
+  <style>
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; user-select: none; }
+    body { margin: 0; background: #0d1117; color: #e6edf3; display: flex; flex-direction: column; align-items: center; padding: 15px; }
+    .container { width: 100%; max-width: 920px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
+    @media (max-width: 720px) { .container { grid-template-columns: 1fr; } }
+    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 18px; }
+    h1 { margin: 0 0 12px; font-size: 22px; color: #58a6ff; text-align: center; }
+    .global-box { width: 100%; max-width: 920px; background: #161b22; border: 1px solid #e3b341; border-radius: 10px; padding: 12px 18px; margin-bottom: 16px; text-align: center; }
+    .score { font-size: 36px; font-weight: bold; color: #3fb950; text-align: center; margin: 8px 0 4px; }
+    .pps { font-size: 14px; color: #8b949e; text-align: center; margin-bottom: 16px; }
+    #clickBtn { width: 100%; padding: 22px; font-size: 20px; font-weight: bold; border: none; border-radius: 12px; background: linear-gradient(135deg, #238636, #2ea043); color: white; cursor: pointer; touch-action: manipulation; }
+    #clickBtn:active { transform: scale(0.96); }
+    .upg { display: flex; justify-content: space-between; align-items: center; background: #0d1117; border: 1px solid #30363d; padding: 12px; border-radius: 8px; margin-top: 10px; cursor: pointer; }
+    .upg.disabled { opacity: 0.45; pointer-events: none; }
+    .cost { background: #1f6feb; padding: 5px 10px; border-radius: 6px; font-weight: bold; font-size: 13px; }
+    .lb-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #21262d; font-size: 14px; }
+    input { background: #0d1117; border: 1px solid #30363d; color: #fff; padding: 8px; border-radius: 6px; width: 65%; }
+    .btn-sm { background: #30363d; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+  </style>
+</head>
+<body>
+  <h1>⚡ IMPERO ENERGETICO ONLINE</h1>
+  <div class="global-box">
+    <div>🌍 <strong>ENERGIA GLOBALE SERVER:</strong> <span id="globEnergy" style="color:#e3b341;font-weight:bold">0</span> ⚡ &nbsp;|&nbsp; <strong>BONUS TUTTI:</strong> <span id="globMult" style="color:#3fb950;font-weight:bold">x1</span></div>
+    <small style="color:#8b949e">Soglie Bonus: 50.000 (x2) • 250.000 (x3) • 1.000.000 (x5)</small>
+  </div>
+
+  <div class="container">
+    <div class="card">
+      <div class="score" id="score">0</div>
+      <div class="pps">+<span id="pps">0</span> Energia / sec</div>
+      <button id="clickBtn">GENERA ENERGIA (+<span id="cpc">1</span>)</button>
+      <div id="upgrades"></div>
+    </div>
+
+    <div class="card">
+      <h3 style="margin-top:0; color:#e3b341">🏆 GIOCATORI ONLINE (<span id="onlineCount">1</span>)</h3>
+      <div style="margin-bottom:14px; display:flex; gap:8px;">
+        <input id="nameInput" placeholder="Il tuo nickname..." maxlength="15" />
+        <button class="btn-sm" onclick="changeName()">Salva</button>
+      </div>
+      <div id="leaderboard">Connessione al server...</div>
+    </div>
+  </div>
+
+  <script src="/socket.io/socket.io.js"></script>
+  <script>
+    const socket = io();
+    let globalMult = 1;
+
+    const saved = JSON.parse(localStorage.getItem('imperoSave') || 'null');
+    let score = saved ? saved.score : 0;
+    let clickPower = saved ? saved.clickPower : 1;
+    let savedName = saved ? saved.name : '';
+
+    const upgrades = [
+      { id: 0, name: 'Pannello Solare', baseCost: 15, pps: 1, click: 0, count: 0 },
+      { id: 1, name: 'Turbina Eolica', baseCost: 100, pps: 6, click: 0, count: 0 },
+      { id: 2, name: 'Guanto Potenziato', baseCost: 250, pps: 0, click: 5, count: 0 },
+      { id: 3, name: 'Reattore Nucleare', baseCost: 1100, pps: 45, click: 0, count: 0 },
+      { id: 4, name: 'Sfera di Dyson', baseCost: 12000, pps: 380, click: 0, count: 0 }
+    ];
+    if (saved && saved.counts) {
+      saved.counts.forEach((c, i) => { if (upgrades[i]) upgrades[i].count = c; });
+    }
+    if (savedName) {
+      document.getElementById('nameInput').value = savedName;
+      socket.on('connect', () => socket.emit('setName', savedName));
+    }
+
+    function getCost(u) { return Math.floor(u.baseCost * Math.pow(1.18, u.count)); }
+    function getPps() { return upgrades.reduce((s, u) => s + u.pps * u.count, 0) * globalMult; }
+
+    document.getElementById('clickBtn').onclick = () => {
+      score += clickPower * globalMult;
+      render();
+    };
+
+    function buy(id) {
+      const u = upgrades[id], c = getCost(u);
+      if (score >= c) {
+        score -= c;
+        u.count++;
+        clickPower += u.click;
+        saveGame();
+        render();
+      }
+    }
+
+    function changeName() {
+      savedName = document.getElementById('nameInput').value.trim();
+      socket.emit('setName', savedName);
+      saveGame();
+    }
+
+    function saveGame() {
+      localStorage.setItem('imperoSave', JSON.stringify({
+        score, clickPower, name: savedName, counts: upgrades.map(u => u.count)
+      }));
+    }
+
+    function render() {
+      document.getElementById('score').innerText = Math.floor(score).toLocaleString('it-IT');
+      document.getElementById('pps').innerText = getPps().toLocaleString('it-IT');
+      document.getElementById('cpc').innerText = (clickPower * globalMult).toLocaleString('it-IT');
+      document.getElementById('upgrades').innerHTML = upgrades.map(u => {
+        const c = getCost(u), info = u.pps > 0 ? `+${u.pps * globalMult}/sec` : `+${u.click * globalMult}/click`;
+        return `<div class="upg ${score < c ? 'disabled' : ''}" onclick="buy(${u.id})"><div><strong>${u.name}</strong> (${u.count})<br><small style="color:#8b949e">${info}</small></div><div class="cost">${c.toLocaleString('it-IT')} ⚡</div></div>`;
+      }).join('');
+    }
+
+    setInterval(() => { score += getPps() / 10; render(); }, 100);
+    setInterval(() => {
+      saveGame();
+      socket.emit('updateStats', { score: Math.floor(score), pps: getPps() });
+    }, 1000);
+
+    socket.on('stateUpdate', (data) => {
+      globalMult = data.multiplier;
+      document.getElementById('globEnergy').innerText = data.globalEnergy.toLocaleString('it-IT');
+      document.getElementById('globMult').innerText = 'x' + globalMult;
+      document.getElementById('onlineCount').innerText = data.players.length;
+
+      const list = data.players.sort((a, b) => b.score - a.score);
+      document.getElementById('leaderboard').innerHTML = list.map((p, i) =>
+        `<div class="lb-row"><span><strong>#${i + 1}</strong> ${p.name}</span><span>${p.score.toLocaleString('it-IT')} ⚡ (${p.pps}/s)</span></div>`
+      ).join('');
+    });
+
+    render();
+  </script>
+</body>
+</html>

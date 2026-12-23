@@ -3,137 +3,247 @@
 <head>
   <meta charset="UTF-8" />
   <meta name="viewport" content="width=device-width, initial-scale=1.0, maximum-scale=1.0, user-scalable=no" />
-  <title>Impero Energetico - Multiplayer Idle</title>
+  <title>Cyber Arena 3D - Multiplayer PC & Mobile</title>
   <style>
-    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; user-select: none; }
-    body { margin: 0; background: #0d1117; color: #e6edf3; display: flex; flex-direction: column; align-items: center; padding: 15px; }
-    .container { width: 100%; max-width: 920px; display: grid; grid-template-columns: 1fr 1fr; gap: 16px; }
-    @media (max-width: 720px) { .container { grid-template-columns: 1fr; } }
-    .card { background: #161b22; border: 1px solid #30363d; border-radius: 12px; padding: 18px; }
-    h1 { margin: 0 0 12px; font-size: 22px; color: #58a6ff; text-align: center; }
-    .global-box { width: 100%; max-width: 920px; background: #161b22; border: 1px solid #e3b341; border-radius: 10px; padding: 12px 18px; margin-bottom: 16px; text-align: center; }
-    .score { font-size: 36px; font-weight: bold; color: #3fb950; text-align: center; margin: 8px 0 4px; }
-    .pps { font-size: 14px; color: #8b949e; text-align: center; margin-bottom: 16px; }
-    #clickBtn { width: 100%; padding: 22px; font-size: 20px; font-weight: bold; border: none; border-radius: 12px; background: linear-gradient(135deg, #238636, #2ea043); color: white; cursor: pointer; touch-action: manipulation; }
-    #clickBtn:active { transform: scale(0.96); }
-    .upg { display: flex; justify-content: space-between; align-items: center; background: #0d1117; border: 1px solid #30363d; padding: 12px; border-radius: 8px; margin-top: 10px; cursor: pointer; }
-    .upg.disabled { opacity: 0.45; pointer-events: none; }
-    .cost { background: #1f6feb; padding: 5px 10px; border-radius: 6px; font-weight: bold; font-size: 13px; }
-    .lb-row { display: flex; justify-content: space-between; padding: 8px 0; border-bottom: 1px solid #21262d; font-size: 14px; }
-    input { background: #0d1117; border: 1px solid #30363d; color: #fff; padding: 8px; border-radius: 6px; width: 65%; }
-    .btn-sm { background: #30363d; color: #fff; border: none; padding: 8px 12px; border-radius: 6px; cursor: pointer; }
+    * { box-sizing: border-box; font-family: 'Segoe UI', sans-serif; user-select: none; -webkit-user-select: none; }
+    body { margin: 0; overflow: hidden; background: #090d16; color: #fff; }
+    #hud {
+      position: fixed; top: 12px; left: 12px; right: 12px; display: flex; justify-content: space-between;
+      align-items: flex-start; pointer-events: none; z-index: 10; gap: 10px;
+    }
+    .panel {
+      background: rgba(13, 17, 23, 0.82); border: 1px solid #30363d; border-left: 4px solid #58a6ff;
+      padding: 10px 14px; border-radius: 8px; font-size: 13px; pointer-events: auto;
+    }
+    input { background: #0d1117; border: 1px solid #30363d; color: #fff; padding: 5px 8px; border-radius: 5px; width: 110px; }
+    button { background: #238636; color: #fff; border: none; padding: 6px 10px; border-radius: 5px; cursor: pointer; font-weight: bold; }
+    #touchControls {
+      position: fixed; bottom: 20px; left: 20px; right: 20px; display: flex; justify-content: space-between;
+      pointer-events: none; z-index: 15;
+    }
+    .pad { display: grid; grid-template-columns: repeat(3, 52px); grid-template-rows: repeat(2, 52px); gap: 6px; pointer-events: auto; }
+    .tbtn {
+      background: rgba(255, 255, 255, 0.15); border: 1px solid rgba(255, 255, 255, 0.35); color: #fff;
+      border-radius: 10px; font-size: 18px; font-weight: bold; display: flex; align-items: center; justify-content: center;
+      touch-action: none;
+    }
+    .tbtn:active { background: rgba(88, 166, 255, 0.5); }
+    @media (min-width: 900px) { #touchControls { opacity: 0.35; } }
   </style>
 </head>
 <body>
-  <h1>⚡ IMPERO ENERGETICO ONLINE</h1>
-  <div class="global-box">
-    <div>🌍 <strong>ENERGIA GLOBALE SERVER:</strong> <span id="globEnergy" style="color:#e3b341;font-weight:bold">0</span> ⚡ &nbsp;|&nbsp; <strong>BONUS TUTTI:</strong> <span id="globMult" style="color:#3fb950;font-weight:bold">x1</span></div>
-    <small style="color:#8b949e">Soglie Bonus: 50.000 (x2) • 250.000 (x3) • 1.000.000 (x5)</small>
+  <div id="hud">
+    <div class="panel">
+      <div><strong>⚡ PUNTI:</strong> <span id="myScore" style="color:#3fb950;font-weight:bold">0</span></div>
+      <div style="margin-top:6px;">
+        <input id="nick" placeholder="Nickname..." maxlength="14" />
+        <button onclick="saveNick()">OK</button>
+      </div>
+      <div style="margin-top:6px;color:#8b949e;font-size:11px;">PC: WASD Muovi • Q/E Ruota</div>
+    </div>
+    <div class="panel" style="border-left-color:#e3b341; min-width: 150px;">
+      <strong>🏆 ONLINE</strong>
+      <div id="lb" style="margin-top:4px;font-size:12px;">Caricamento...</div>
+    </div>
   </div>
 
-  <div class="container">
-    <div class="card">
-      <div class="score" id="score">0</div>
-      <div class="pps">+<span id="pps">0</span> Energia / sec</div>
-      <button id="clickBtn">GENERA ENERGIA (+<span id="cpc">1</span>)</button>
-      <div id="upgrades"></div>
+  <div id="touchControls">
+    <div class="pad">
+      <div></div><div class="tbtn" id="btnW">▲</div><div></div>
+      <div class="tbtn" id="btnA">◀</div><div class="tbtn" id="btnS">▼</div><div class="tbtn" id="btnD">▶</div>
     </div>
-
-    <div class="card">
-      <h3 style="margin-top:0; color:#e3b341">🏆 GIOCATORI ONLINE (<span id="onlineCount">1</span>)</h3>
-      <div style="margin-bottom:14px; display:flex; gap:8px;">
-        <input id="nameInput" placeholder="Il tuo nickname..." maxlength="15" />
-        <button class="btn-sm" onclick="changeName()">Salva</button>
-      </div>
-      <div id="leaderboard">Connessione al server...</div>
+    <div style="display:flex; gap:10px; align-items:flex-end; pointer-events:auto;">
+      <div class="tbtn" id="btnQ" style="width:56px;height:56px;">↺</div>
+      <div class="tbtn" id="btnE" style="width:56px;height:56px;">↻</div>
     </div>
   </div>
 
   <script src="/socket.io/socket.io.js"></script>
+  <script src="https://unpkg.com"></script>
   <script>
     const socket = io();
-    let globalMult = 1;
+    const scene = new THREE.Scene();
+    scene.background = new THREE.Color(0x090d16);
+    scene.fog = new THREE.Fog(0x090d16, 15, 55);
 
-    const saved = JSON.parse(localStorage.getItem('imperoSave') || 'null');
-    let score = saved ? saved.score : 0;
-    let clickPower = saved ? saved.clickPower : 1;
-    let savedName = saved ? saved.name : '';
+    const camera = new THREE.PerspectiveCamera(70, window.innerWidth / window.innerHeight, 0.1, 100);
+    const renderer = new THREE.WebGLRenderer({ antialias: true });
+    renderer.setSize(window.innerWidth, window.innerHeight);
+    document.body.appendChild(renderer.domElement);
 
-    const upgrades = [
-      { id: 0, name: 'Pannello Solare', baseCost: 15, pps: 1, click: 0, count: 0 },
-      { id: 1, name: 'Turbina Eolica', baseCost: 100, pps: 6, click: 0, count: 0 },
-      { id: 2, name: 'Guanto Potenziato', baseCost: 250, pps: 0, click: 5, count: 0 },
-      { id: 3, name: 'Reattore Nucleare', baseCost: 1100, pps: 45, click: 0, count: 0 },
-      { id: 4, name: 'Sfera di Dyson', baseCost: 12000, pps: 380, click: 0, count: 0 }
-    ];
-    if (saved && saved.counts) {
-      saved.counts.forEach((c, i) => { if (upgrades[i]) upgrades[i].count = c; });
+    scene.add(new THREE.AmbientLight(0xffffff, 0.6));
+    const dirLight = new THREE.DirectionalLight(0xffffff, 0.8);
+    dirLight.position.set(15, 25, 15);
+    scene.add(dirLight);
+
+    const grid = new THREE.GridHelper(40, 20, 0x58a6ff, 0x1f2937);
+    scene.add(grid);
+    const floor = new THREE.Mesh(
+      new THREE.PlaneGeometry(40, 40),
+      new THREE.MeshStandardMaterial({ color: 0x0f172a, roughness: 0.8 })
+    );
+    floor.rotation.x = -Math.PI / 2;
+    floor.position.y = -0.02;
+    scene.add(floor);
+
+    // Ostacoli nell'arena 3D
+    const pillars = [[-8, -8], [8, -8], [-8, 8], [8, 8], [0, 0]];
+    pillars.forEach(([px, pz]) => {
+      const box = new THREE.Mesh(
+        new THREE.BoxGeometry(2.2, 3, 2.2),
+        new THREE.MeshStandardMaterial({ color: 0x1e293b })
+      );
+      box.position.set(px, 1.5, pz);
+      scene.add(box);
+    });
+
+    let myId = null;
+    const avatars = {};
+    const orbMeshes = {};
+    const playerData = {};
+
+    function createNameTag(text) {
+      const c = document.createElement('canvas');
+      c.width = 256; c.height = 64;
+      const ctx = c.getContext('2d');
+      ctx.fillStyle = 'rgba(0,0,0,0.6)';
+      ctx.fillRect(16, 12, 224, 40);
+      ctx.fillStyle = '#ffffff';
+      ctx.font = 'bold 24px sans-serif';
+      ctx.textAlign = 'center';
+      ctx.fillText(text, 128, 40);
+      const tex = new THREE.CanvasTexture(c);
+      const sprite = new THREE.Sprite(new THREE.SpriteMaterial({ map: tex }));
+      sprite.scale.set(2.4, 0.6, 1);
+      sprite.position.y = 2.3;
+      return sprite;
     }
-    if (savedName) {
-      document.getElementById('nameInput').value = savedName;
-      socket.on('connect', () => socket.emit('setName', savedName));
+
+    function addAvatar(p) {
+      playerData[p.id] = p;
+      if (avatars[p.id]) return;
+      const group = new THREE.Group();
+      const body = new THREE.Mesh(
+        new THREE.CylinderGeometry(0.45, 0.45, 1.3, 16),
+        new THREE.MeshStandardMaterial({ color: p.color })
+      );
+      body.position.y = 0.65;
+      const head = new THREE.Mesh(
+        new THREE.SphereGeometry(0.35, 16, 16),
+        new THREE.MeshStandardMaterial({ color: 0xffffff })
+      );
+      head.position.y = 1.5;
+      const tag = createNameTag(p.name);
+      group.add(body, head, tag);
+      group.userData.tag = tag;
+      group.position.set(p.x, 0, p.z);
+      scene.add(group);
+      avatars[p.id] = group;
+      updateLeaderboard();
     }
 
-    function getCost(u) { return Math.floor(u.baseCost * Math.pow(1.18, u.count)); }
-    function getPps() { return upgrades.reduce((s, u) => s + u.pps * u.count, 0) * globalMult; }
-
-    document.getElementById('clickBtn').onclick = () => {
-      score += clickPower * globalMult;
-      render();
-    };
-
-    function buy(id) {
-      const u = upgrades[id], c = getCost(u);
-      if (score >= c) {
-        score -= c;
-        u.count++;
-        clickPower += u.click;
-        saveGame();
-        render();
+    function updateLeaderboard() {
+      const list = Object.values(playerData).sort((a, b) => b.score - a.score);
+      document.getElementById('lb').innerHTML = list.map((p, i) =>
+        `<div>#${i + 1} <strong>${p.name}</strong>: ${p.score}</div>`
+      ).join('');
+      if (myId && playerData[myId]) {
+        document.getElementById('myScore').innerText = playerData[myId].score;
       }
     }
 
-    function changeName() {
-      savedName = document.getElementById('nameInput').value.trim();
-      socket.emit('setName', savedName);
-      saveGame();
-    }
-
-    function saveGame() {
-      localStorage.setItem('imperoSave', JSON.stringify({
-        score, clickPower, name: savedName, counts: upgrades.map(u => u.count)
-      }));
-    }
-
-    function render() {
-      document.getElementById('score').innerText = Math.floor(score).toLocaleString('it-IT');
-      document.getElementById('pps').innerText = getPps().toLocaleString('it-IT');
-      document.getElementById('cpc').innerText = (clickPower * globalMult).toLocaleString('it-IT');
-      document.getElementById('upgrades').innerHTML = upgrades.map(u => {
-        const c = getCost(u), info = u.pps > 0 ? `+${u.pps * globalMult}/sec` : `+${u.click * globalMult}/click`;
-        return `<div class="upg ${score < c ? 'disabled' : ''}" onclick="buy(${u.id})"><div><strong>${u.name}</strong> (${u.count})<br><small style="color:#8b949e">${info}</small></div><div class="cost">${c.toLocaleString('it-IT')} ⚡</div></div>`;
-      }).join('');
-    }
-
-    setInterval(() => { score += getPps() / 10; render(); }, 100);
-    setInterval(() => {
-      saveGame();
-      socket.emit('updateStats', { score: Math.floor(score), pps: getPps() });
-    }, 1000);
-
-    socket.on('stateUpdate', (data) => {
-      globalMult = data.multiplier;
-      document.getElementById('globEnergy').innerText = data.globalEnergy.toLocaleString('it-IT');
-      document.getElementById('globMult').innerText = 'x' + globalMult;
-      document.getElementById('onlineCount').innerText = data.players.length;
-
-      const list = data.players.sort((a, b) => b.score - a.score);
-      document.getElementById('leaderboard').innerHTML = list.map((p, i) =>
-        `<div class="lb-row"><span><strong>#${i + 1}</strong> ${p.name}</span><span>${p.score.toLocaleString('it-IT')} ⚡ (${p.pps}/s)</span></div>`
-      ).join('');
+    socket.on('init', (data) => {
+      myId = data.id;
+      Object.values(data.players).forEach(addAvatar);
+      data.orbs.forEach((o) => {
+        const m = new THREE.Mesh(
+          new THREE.OctahedronGeometry(0.45),
+          new THREE.MeshStandardMaterial({ color: 0xe3b341, emissive: 0x8a6d1b })
+        );
+        m.position.set(o.x, 0.7, o.z);
+        scene.add(m);
+        orbMeshes[o.id] = m;
+      });
     });
 
-    render();
-  </script>
-</body>
-</html>
+    socket.on('playerJoined', addAvatar);
+    socket.on('playerMoved', (d) => {
+      if (avatars[d.id]) {
+        avatars[d.id].position.set(d.x, 0, d.z);
+        avatars[d.id].rotation.y = d.ry;
+      }
+    });
+    socket.on('orbCollected', (d) => {
+      if (orbMeshes[d.orb.id]) orbMeshes[d.orb.id].position.set(d.orb.x, 0.7, d.orb.z);
+      if (playerData[d.playerId]) {
+        playerData[d.playerId].score = d.score;
+        updateLeaderboard();
+      }
+    });
+    socket.on('nameUpdated', (d) => {
+      if (playerData[d.id] && avatars[d.id]) {
+        playerData[d.id].name = d.name;
+        avatars[d.id].remove(avatars[d.id].userData.tag);
+        const newTag = createNameTag(d.name);
+        avatars[d.id].add(newTag);
+        avatars[d.id].userData.tag = newTag;
+        updateLeaderboard();
+      }
+    });
+    socket.on('playerLeft', (id) => {
+      if (avatars[id]) { scene.remove(avatars[id]); delete avatars[id]; }
+      delete playerData[id];
+      updateLeaderboard();
+    });
+
+    function saveNick() {
+      socket.emit('setName', document.getElementById('nick').value);
+    }
+
+    const keys = {};
+    window.addEventListener('keydown', (e) => keys[e.key.toLowerCase()] = true);
+    window.addEventListener('keyup', (e) => keys[e.key.toLowerCase()] = false);
+
+    function bindTouch(id, key) {
+      const el = document.getElementById(id);
+      el.addEventListener('touchstart', (e) => { e.preventDefault(); keys[key] = true; });
+      el.addEventListener('touchend', (e) => { e.preventDefault(); keys[key] = false; });
+      el.addEventListener('mousedown', () => keys[key] = true);
+      el.addEventListener('mouseup', () => keys[key] = false);
+    }
+    bindTouch('btnW', 'w'); bindTouch('btnS', 's');
+    bindTouch('btnA', 'a'); bindTouch('btnD', 'd');
+    bindTouch('btnQ', 'q'); bindTouch('btnE', 'e');
+
+    window.addEventListener('resize', () => {
+      camera.aspect = window.innerWidth / window.innerHeight;
+      camera.updateProjectionMatrix();
+      renderer.setSize(window.innerWidth, window.innerHeight);
+    });
+
+    let lastEmit = 0;
+    function animate(time) {
+      requestAnimationFrame(animate);
+
+      Object.values(orbMeshes).forEach((m) => m.rotation.y += 0.03);
+
+      const me = avatars[myId];
+      if (me) {
+        if (keys['q']) me.rotation.y += 0.045;
+        if (keys['e']) me.rotation.y -= 0.045;
+
+        const speed = 0.14;
+        const forward = new THREE.Vector3(-Math.sin(me.rotation.y), 0, -Math.cos(me.rotation.y));
+        const right = new THREE.Vector3(Math.cos(me.rotation.y), 0, -Math.sin(me.rotation.y));
+        let moved = false;
+
+        if (keys['w']) { me.position.addScaledVector(forward, speed); moved = true; }
+        if (keys['s']) { me.position.addScaledVector(forward, -speed); moved = true; }
+        if (keys['d']) { me.position.addScaledVector(right, speed); moved = true; }
+        if (keys['a']) { me.position.addScaledVector(right, -speed); moved = true; }
+
+        me.position.x = Math.max(-19, Math.min(19, me.position.x));
+        me.position.z = Math.max(-19, Math.min(19, me.position.z));
+
+        // Telecamera 3D in terza persona che segue il giocatore
+        const camOffset = new THREE.Vector3(0, 4.2, 6.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), me.rotation.y);

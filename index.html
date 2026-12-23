@@ -246,4 +246,13 @@
         me.position.z = Math.max(-19, Math.min(19, me.position.z));
 
         // Telecamera 3D in terza persona che segue il giocatore
-        const camOffset = new THREE.Vector3(0, 4.2, 6.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), me.rotation.y);
+        const camOffset = new THREE.Vector3(0, 4.2, 6.5).applyAxisAngle(new THREE.Vector3(0, 1, 0), me.rotation.y);camera.position.lerp(me.position.clone().add(camOffset), 0.18);
+camera.lookAt(me.position.x, 1.2, me.position.z);
+if ((moved || keys['q'] || keys['e']) && time - lastEmit > 45) {
+lastEmit = time;
+socket.emit('move', { x: me.position.x, z: me.position.z, ry: me.rotation.y });
+}
+}
+renderer.render(scene, camera);
+}
+animate(0);

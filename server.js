@@ -11,53 +11,57 @@ app.use(express.static(__dirname));
 let players = {};
 let orbs = [];
 
-for (let i = 0; i < 15; i++) {
-  orbs.push({
-    id: i,
-    x: (Math.random() - 0.5) * 34,
-    z: (Math.random() - 0.5) * 34
-  });
+for (let i = 0; i < 18; i++) {
+  orbs.push({ id: i, x: (Math.random() - 0.5) * 34, z: (Math.random() - 0.5) * 34 });
 }
 
 io.on('connection', (socket) => {
-  const colors = [0x3fb950, 0x58a6ff, 0xf78166, 0xd2a8ff, 0xe3b341, 0x39c5cf];
   players[socket.id] = {
     id: socket.id,
     name: 'Player_' + socket.id.slice(0, 4),
-    x: (Math.random() - 0.5) * 10,
-    z: (Math.random() - 0.5) * 10,
+    x: (Math.random() - 0.5) * 12,
+    z: (Math.random() - 0.5) * 12,
     ry: 0,
-    color: colors[Math.floor(Math.random() * colors.length)],
+    color: [0.25, 0.72, 0.31],
     score: 0
   };
 
   socket.emit('init', { id: socket.id, players, orbs });
   socket.broadcast.emit('playerJoined', players[socket.id]);
 
-  socket.on('move', (data) => {
+  socket.on('move', (d) => {
     const p = players[socket.id];
     if (!p) return;
-    p.x = data.x;
-    p.z = data.z;
-    p.ry = data.ry;
-
-    orbs.forEach((orb) => {
-      if (Math.hypot(p.x - orb.x, p.z - orb.z) < 1.3) {
+    p.x = d.x; p.z = d.z; p.ry = d.ry;
+    orbs.forEach((o) => {
+      if (Math.hypot(p.x - o.x, p.z - o.z) < 1.3) {
         p.score += 10;
-        orb.x = (Math.random() - 0.5) * 34;
-        orb.z = (Math.random() - 0.5) * 34;
-        io.emit('orbCollected', { orb, playerId: socket.id, score: p.score });
+        o.x = (Math.random() - 0.5) * 34;
+        o.z = (Math.random() - 0.5) * 34;
+        io.emit('orbCollected', { orb: o, id: socket.id, score: p.score });
       }
     });
-
     socket.broadcast.emit('playerMoved', { id: socket.id, x: p.x, z: p.z, ry: p.ry });
   });
 
-  socket.on('setName', (name) => {
-    if (players[socket.id] && typeof name === 'string' && name.trim()) {
-      players[socket.id].name = name.trim().slice(0, 14);
-      io.emit('nameUpdated', { id: socket.id, name: players[socket.id].name });
+  socket.on('shoot', (d) => {
+    socket.broadcast.emit('playerShot', { id: socket.id, x: d.x, z: d.z, ry: d.ry });
+  });
+
+  socket.on('hit', (targetId) => {
+    if (players[targetId] && players[socket.id]) {
+      players[targetId].score = Math.max(0, players[targetId].score - 15);
+      players[socket.id].score += 15;
+      io.emit('scoresUpdated', players);
     }
+  });
+
+  socket.on('updateProfile', (d) => {
+    const p = players[socket.id];
+    if (!p) return;
+    if (d.name && typeof d.name === 'string') p.name = d.name.trim().slice(0, 14);
+    if (Array.isArray(d.color)) p.color = d.color;
+    io.emit('profileUpdated', { id: socket.id, name: p.name, color: p.color });
   });
 
   socket.on('disconnect', () => {
@@ -66,4 +70,4 @@ io.on('connection', (socket) => {
   });
 });
 
-server.listen(process.env.PORT || 3000, () => console.log('Arena 3D Online'));
+server.listen(process.env.PORT || 3000, () => console.log('Cyber Arena 3D Online'));

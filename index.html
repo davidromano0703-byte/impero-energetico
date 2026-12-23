@@ -1,3 +1,4 @@
+
 <!DOCTYPE html>
 <html lang="it">
 <head>
@@ -81,73 +82,76 @@
     function resetBinds() { cfg.binds = { ...defaultBinds }; saveCfg(); renderBinds(); }
     function updCfg() { cfg.gfx = document.getElementById('gfxIn').value; cfg.fov = parseInt(document.getElementById('fovIn').value); document.getElementById('fovV').innerText = cfg.fov + '°'; cfg.sens = parseFloat(document.getElementById('sensIn').value); document.getElementById('sensV').innerText = cfg.sens.toFixed(1); cfg.touch = document.getElementById('touchIn').checked; document.getElementById('touchUI').style.display = cfg.touch ? 'flex' : 'none'; resize(); saveCfg(); }
     function toggleSet(open) { listeningAction = null; document.getElementById('setModal').style.display = open ? 'flex' : 'none'; if (open) { document.getElementById('gfxIn').value = cfg.gfx; document.getElementById('fovIn').value = cfg.fov; document.getElementById('sensIn').value = cfg.sens; document.getElementById('touchIn').checked = cfg.touch; document.getElementById('nickIn').value = cfg.nick; document.getElementById('colIn').value = cfg.col; renderBinds(); } }
-    function applyProfile() { cfg.nick = document.getElementById('nickIn').value.trim(); cfg.col = document.getElementById('colIn').value; saveCfg(); socket.emit('updateProfile', { name: cfg.nick, color: cfg.col.split(',').map(Number) }); }
+    function applyProfile() { cfg.nick = document.getElementById('nickIn').value.trim(); cfg.col = document.getElementById('colIn').value; saveCfg(); const parts = cfg.col.split(',').map(Number); socket.emit('updateProfile', { name: cfg.nick, color: { r: parts.at(0), g: parts.at(1), b: parts.at(2) } }); }
     const vs = `attribute vec3 aPos,aNorm;uniform mat4 uProj,uView,uMod;varying vec3 vN,vP;void main(){vec4 wp=uMod*vec4(aPos,1.);vP=wp.xyz;vN=mat3(uMod)*aNorm;gl_Position=uProj*uView*wp;}`;
     const fs = `precision mediump float;varying vec3 vN,vP;uniform vec3 uCol;uniform float uGrid;void main(){vec3 l=normalize(vec3(.5,1.,.4));float d=max(dot(normalize(vN),l),.35);vec3 c=uCol*d;if(uGrid>.5){float gx=abs(fract(vP.x*.5)-.5),gz=abs(fract(vP.z*.5)-.5);if(gx<.03||gz<.03)c=mix(c,vec3(.18,.65,.95),.65);}float fog=clamp((length(vP)-16.)/38.,0.,1.);gl_FragColor=vec4(mix(c,vec3(.03,.05,.09),fog),1.);}`;
     function sh(t, s) { const o = gl.createShader(t); gl.shaderSource(o, s); gl.compileShader(o); return o; }
-    const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST);const cubeV = new Float32Array([-1,-1,1,0,0,1, 1,-1,1,0,0,1, 1,1,1,0,0,1, -1,-1,1,0,0,1, 1,1,1,0,0,1, -1,1,1,0,0,1, -1,-1,-1,0,0,-1, -1,1,-1,0,0,-1, 1,1,-1,0,0,-1, -1,-1,-1,0,0,-1, 1,1,-1,0,0,-1, 1,-1,-1,0,0,-1, -1,1,-1,0,1,0, -1,1,1,0,1,0, 1,1,1,0,1,0, -1,1,-1,0,1,0, 1,1,1,0,1,0, 1,1,-1,0,1,0, -1,-1,-1,0,-1,0, 1,-1,-1,0,-1,0, 1,-1,1,0,-1,0, -1,-1,-1,0,-1,0, 1,-1,1,0,-1,0, -1,-1,1,0,-1,0, 1,-1,-1,1,0,0, 1,1,-1,1,0,0, 1,1,1,1,0,0, 1,-1,-1,1,0,0, 1,1,1,1,0,0, 1,-1,1,1,0,0, -1,-1,-1,-1,0,0, -1,-1,1,-1,0,0, -1,1,1,-1,0,0, -1,-1,-1,-1,0,0, -1,1,1,-1,0,0, -1,1,-1,-1,0,0]);
-const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, cubeV, gl.STATIC_DRAW);
-const aPos = gl.getAttribLocation(prog, 'aPos'), aNorm = gl.getAttribLocation(prog, 'aNorm');
-gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
-gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 24, 12);
-const uProj = gl.getUniformLocation(prog, 'uProj'), uView = gl.getUniformLocation(prog, 'uView'), uMod = gl.getUniformLocation(prog, 'uMod'), uCol = gl.getUniformLocation(prog, 'uCol'), uGrid = gl.getUniformLocation(prog, 'uGrid');
-function matProj(fov, asp) { const f = 1 / Math.tan(fov * Math.PI / 360), nf = 1 / (0.1 - 80); return new Float32Array([f/asp,0,0,0, 0,f,0,0, 0,0,(80+0.1)nf,-1, 0,0,2800.1nf,0]); }
-function matMod(x, y, z, ry, sx, sy, sz) { const c = Math.cos(ry), s = Math.sin(ry); return new Float32Array([csx,0,-ssx,0, 0,sy,0,0, ssz,0,csz,0, x,y,z,1]); }
-function matLook(ex, ey, ez, tx, ty, tz) { let zx=ex-tx, zy=ey-ty, zz=ez-tz, l=Math.hypot(zx,zy,zz); zx/=l; zy/=l; zz/=l; let xx=zz, xy=0, xz=-zx; l=Math.hypot(xx,xz); xx/=l; xz/=l; let yx=zyxz-zzxy, yy=zzxx-zxxz, yz=zxxy-zyxx; return new Float32Array([xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xxex+xyey+xzez),-(yxex+yyey+yzez),-(zxex+zyey+zz*ez),1]); }
-function drawBox(x, y, z, ry, sx, sy, sz, col, grid = 0) { gl.uniformMatrix4fv(uMod, false, matMod(x, y, z, ry, sx, sy, sz)); gl.uniform3fv(uCol, col); gl.uniform1f(uGrid, grid); gl.drawArrays(gl.TRIANGLES, 0, 36); }
-let myId = null, players = {}, orbs = [], lasers = [], keys = {}, tAct = {};
-const pillars = [[-8,-8],[8,-8],[-8,8],[8,8],[0,0]];
-function updateLB() { const list = Object.values(players).sort((a, b) => b.score - a.score); document.getElementById('lb').innerHTML = list.map((p, i) => <div>#${i+1} <b>${p.name}</b>: ${p.score}</div>).join(''); if (myId && players[myId]) document.getElementById('scoreTxt').innerText = players[myId].score; }
-socket.on('init', d => { myId = d.id; players = d.players; orbs = d.orbs; if (cfg.nick || cfg.col) applyProfile(); updateLB(); });
-socket.on('playerJoined', p => { players[p.id] = p; updateLB(); });
-socket.on('playerMoved', d => { if (players[d.id]) { players[d.id].tx = d.x; players[d.id].tz = d.z; players[d.id].try = d.ry; } });
-socket.on('orbCollected', d => { const o = orbs.find(x => x.id === d.orb.id); if (o) { o.x = d.orb.x; o.z = d.orb.z; } if (players[d.id]) { players[d.id].score = d.score; updateLB(); } });
-socket.on('scoresUpdated', pl => { players = pl; updateLB(); });
-socket.on('profileUpdated', d => { if (players[d.id]) { players[d.id].name = d.name; players[d.id].color = d.color; updateLB(); } });
-socket.on('playerLeft', id => { delete players[id]; updateLB(); });
-socket.on('playerShot', d => lasers.push({ x: d.x, z: d.z, ry: d.ry, life: 0.45, owner: d.id }));
-function fireLaser() { const me = players[myId]; if (!me) return; lasers.push({ x: me.x, z: me.z, ry: me.ry, life: 0.45, owner: myId }); socket.emit('shoot', { x: me.x, z: me.z, ry: me.ry }); }
-window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (listeningAction) { e.preventDefault(); cfg.binds[listeningAction] = k; listeningAction = null; saveCfg(); renderBinds(); return; } if (k === 'm') { toggleSet(document.getElementById('setModal').style.display !== 'flex'); return; } keys[k] = true; if (k === cfg.binds.shoot && document.getElementById('setModal').style.display !== 'flex') fireLaser(); });
-window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
-function bindT(id, act, isFire) { const el = document.getElementById(id); const start = e => { e.preventDefault(); if (isFire) fireLaser(); else tAct[act] = true; }; const end = e => { e.preventDefault(); tAct[act] = false; }; el.addEventListener('touchstart', start); el.addEventListener('touchend', end); el.addEventListener('mousedown', start); el.addEventListener('mouseup', end); }
-bindT('tF', 'fwd'); bindT('tB', 'back'); bindT('tL', 'left'); bindT('tR', 'right'); bindT('tRL', 'rotL'); bindT('tRR', 'rotR'); bindT('tShoot', 'shoot', true);
-updCfg(); renderBinds();
-let lastTime = performance.now(), lastEmit = 0, orbSpin = 0, frames = 0, fpsTimer = performance.now();
-function loop(now) {
-requestAnimationFrame(loop);
-const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now;
-frames++; if (now - fpsTimer >= 500) { document.getElementById('fpsTxt').innerText = Math.round((frames * 1000) / (now - fpsTimer)) + ' FPS'; frames = 0; fpsTimer = now; }
-orbSpin += 2.4 * dt;
-Object.values(players).forEach(p => { if (p.id !== myId && p.tx !== undefined) { p.x += (p.tx - p.x) * Math.min(1, 18 * dt); p.z += (p.tz - p.z) * Math.min(1, 18 * dt); p.ry += (p.try - p.ry) * Math.min(1, 18 * dt); } });
-const me = players[myId]; const modalOpen = document.getElementById('setModal').style.display === 'flex';
-if (me && !modalOpen) {
-let moved = false; const rSpd = 2.8 * cfg.sens * dt;
-if (keys[cfg.binds.rotL] || tAct.rotL) { me.ry += rSpd; moved = true; }
-if (keys[cfg.binds.rotR] || tAct.rotR) { me.ry -= rSpd; moved = true; }
-const spd = 8.5 * dt, fx = -Math.sin(me.ry), fz = -Math.cos(me.ry), rx = Math.cos(me.ry), rz = -Math.sin(me.ry);
-if (keys[cfg.binds.fwd] || tAct.fwd) { me.x += fx * spd; me.z += fz * spd; moved = true; }
-if (keys[cfg.binds.back] || tAct.back) { me.x -= fx * spd; me.z -= fz * spd; moved = true; }
-if (keys[cfg.binds.right] || tAct.right) { me.x += rx * spd; me.z += rz * spd; moved = true; }
-if (keys[cfg.binds.left] || tAct.left) { me.x -= rx * spd; me.z -= rz * spd; moved = true; }
-me.x = Math.max(-18.5, Math.min(18.5, me.x)); me.z = Math.max(-18.5, Math.min(18.5, me.z));
-if (moved && now - lastEmit > 33) { lastEmit = now; socket.emit('move', { x: me.x, z: me.z, ry: me.ry }); }
-}
-gl.clearColor(0.03, 0.05, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
-gl.uniformMatrix4fv(uProj, false, matProj(cfg.fov, cv.width / cv.height));
-const cx = me ? me.x + Math.sin(me.ry) * 6.5 : 0, cz = me ? me.z + Math.cos(me.ry) * 6.5 : 10;
-gl.uniformMatrix4fv(uView, false, matLook(cx, 4.2, cz, me ? me.x : 0, 1.1, me ? me.z : 0));
-drawBox(0, -0.1, 0, 0, 20, 0.1, 20, [0.06, 0.09, 0.16], 1);
-drawBox(0, 1, -20, 0, 20, 1, 0.3, [0.12, 0.18, 0.28]); drawBox(0, 1, 20, 0, 20, 1, 0.3, [0.12, 0.18, 0.28]);
-drawBox(-20, 1, 0, 0, 0.3, 1, 20, [0.12, 0.18, 0.28]); drawBox(20, 1, 0, 0, 0.3, 1, 20, [0.12, 0.18, 0.28]);
-pillars.forEach(([px, pz]) => { drawBox(px, 1.5, pz, 0, 1.1, 1.5, 1.1, [0.14, 0.20, 0.30]); drawBox(px, 2.5, pz, 0, 1.15, 0.08, 1.15, [0.22, 0.74, 0.97]); });
-orbs.forEach(o => drawBox(o.x, 0.7 + Math.sin(orbSpin + o.id) * 0.15, o.z, orbSpin, 0.35, 0.35, 0.35, [0.95, 0.78, 0.15]));
-Object.values(players).forEach(p => { drawBox(p.x, 0.65, p.z, p.ry, 0.45, 0.65, 0.35, p.color || [0.25, 0.72, 0.31]); drawBox(p.x, 1.55, p.z, p.ry, 0.3, 0.3, 0.3, [0.9, 0.92, 0.96]); drawBox(p.x - Math.sin(p.ry)*0.25, 1.58, p.z - Math.cos(p.ry)*0.25, p.ry, 0.22, 0.08, 0.12, [0.0, 0.95, 0.8]); });
-for (let i = lasers.length - 1; i >= 0; i--) {
-const l = lasers[i]; l.x -= Math.sin(l.ry) * 48 * dt; l.z -= Math.cos(l.ry) * 48 * dt; l.life -= dt;
-drawBox(l.x, 1.0, l.z, l.ry, 0.08, 0.08, 0.7, [1.0, 0.25, 0.25]);
-if (l.owner === myId) Object.values(players).forEach(t => { if (t.id !== myId && Math.hypot(l.x - t.x, l.z - t.z) < 0.85) { l.life = 0; socket.emit('hit', t.id); } });
-if (l.life <= 0) lasers.splice(i, 1);
-}
-}
-requestAnimationFrame(loop);
-
+    const prog = gl.createProgram(); gl.attachShader(prog, sh(gl.VERTEX_SHADER, vs)); gl.attachShader(prog, sh(gl.FRAGMENT_SHADER, fs)); gl.linkProgram(prog); gl.useProgram(prog); gl.enable(gl.DEPTH_TEST);
+    const cubeV = Float32Array.of(-1,-1,1,0,0,1, 1,-1,1,0,0,1, 1,1,1,0,0,1, -1,-1,1,0,0,1, 1,1,1,0,0,1, -1,1,1,0,0,1, -1,-1,-1,0,0,-1, -1,1,-1,0,0,-1, 1,1,-1,0,0,-1, -1,-1,-1,0,0,-1, 1,1,-1,0,0,-1, 1,-1,-1,0,0,-1, -1,1,-1,0,1,0, -1,1,1,0,1,0, 1,1,1,0,1,0, -1,1,-1,0,1,0, 1,1,1,0,1,0, 1,1,-1,0,1,0, -1,-1,-1,0,-1,0, 1,-1,-1,0,-1,0, 1,-1,1,0,-1,0, -1,-1,-1,0,-1,0, 1,-1,1,0,-1,0, -1,-1,1,0,-1,0, 1,-1,-1,1,0,0, 1,1,-1,1,0,0, 1,1,1,1,0,0, 1,-1,-1,1,0,0, 1,1,1,1,0,0, 1,-1,1,1,0,0, -1,-1,-1,-1,0,0, -1,-1,1,-1,0,0, -1,1,1,-1,0,0, -1,-1,-1,-1,0,0, -1,1,1,-1,0,0, -1,1,-1,-1,0,0);
+    const buf = gl.createBuffer(); gl.bindBuffer(gl.ARRAY_BUFFER, buf); gl.bufferData(gl.ARRAY_BUFFER, cubeV, gl.STATIC_DRAW);
+    const aPos = gl.getAttribLocation(prog, 'aPos'), aNorm = gl.getAttribLocation(prog, 'aNorm');
+    gl.enableVertexAttribArray(aPos); gl.vertexAttribPointer(aPos, 3, gl.FLOAT, false, 24, 0);
+    gl.enableVertexAttribArray(aNorm); gl.vertexAttribPointer(aNorm, 3, gl.FLOAT, false, 24, 12);
+    const uProj = gl.getUniformLocation(prog, 'uProj'), uView = gl.getUniformLocation(prog, 'uView'), uMod = gl.getUniformLocation(prog, 'uMod'), uCol = gl.getUniformLocation(prog, 'uCol'), uGrid = gl.getUniformLocation(prog, 'uGrid');
+    function matProj(fov, asp) { const f = 1 / Math.tan(fov * Math.PI / 360), nf = 1 / (0.1 - 80); return Float32Array.of(f/asp,0,0,0, 0,f,0,0, 0,0,(80+0.1)*nf,-1, 0,0,2*80*0.1*nf,0); }
+    function matMod(x, y, z, ry, sx, sy, sz) { const c = Math.cos(ry), s = Math.sin(ry); return Float32Array.of(c*sx,0,-s*sx,0, 0,sy,0,0, s*sz,0,c*sz,0, x,y,z,1); }
+    function matLook(ex, ey, ez, tx, ty, tz) { let zx=ex-tx, zy=ey-ty, zz=ez-tz, l=Math.hypot(zx,zy,zz); zx/=l; zy/=l; zz/=l; let xx=zz, xy=0, xz=-zx; l=Math.hypot(xx,xz); xx/=l; xz/=l; let yx=zy*xz-zz*xy, yy=zz*xx-zx*xz, yz=zx*xy-zy*xx; return Float32Array.of(xx,yx,zx,0, xy,yy,zy,0, xz,yz,zz,0, -(xx*ex+xy*ey+xz*ez),-(yx*ex+yy*ey+yz*ez),-(zx*ex+zy*ey+zz*ez),1); }
+    function drawBox(x, y, z, ry, sx, sy, sz, r, g, b, grid = 0) { gl.uniformMatrix4fv(uMod, false, matMod(x, y, z, ry, sx, sy, sz)); gl.uniform3f(uCol, r, g, b); gl.uniform1f(uGrid, grid); gl.drawArrays(gl.TRIANGLES, 0, 36); }
+    let myId = null, players = {}, orbs = Array.of(), lasers = Array.of(), keys = {}, tAct = {};
+    const pillars = Array.of({x:-8,z:-8}, {x:8,z:-8}, {x:-8,z:8}, {x:8,z:8}, {x:0,z:0});
+    function updateLB() { const list = Object.values(players).sort((a, b) => b.score - a.score); document.getElementById('lb').innerHTML = list.map((p, i) => `<div>#${i+1} <b>${p.name}</b>: ${p.score}</div>`).join(''); if (myId && players[myId]) document.getElementById('scoreTxt').innerText = players[myId].score; }
+    socket.on('init', d => { myId = d.id; players = d.players; orbs = d.orbs; if (cfg.nick || cfg.col) applyProfile(); updateLB(); });
+    socket.on('playerJoined', p => { players[p.id] = p; updateLB(); });
+    socket.on('playerMoved', d => { if (players[d.id]) { players[d.id].tx = d.x; players[d.id].tz = d.z; players[d.id].try = d.ry; } });
+    socket.on('orbCollected', d => { const o = orbs.find(x => x.id === d.orb.id); if (o) { o.x = d.orb.x; o.z = d.orb.z; } if (players[d.id]) { players[d.id].score = d.score; updateLB(); } });
+    socket.on('scoresUpdated', pl => { players = pl; updateLB(); });
+    socket.on('profileUpdated', d => { if (players[d.id]) { players[d.id].name = d.name; players[d.id].color = d.color; updateLB(); } });
+    socket.on('playerLeft', id => { delete players[id]; updateLB(); });
+    socket.on('playerShot', d => lasers.push({ x: d.x, z: d.z, ry: d.ry, life: 0.45, owner: d.id }));
+    function fireLaser() { const me = players[myId]; if (!me) return; lasers.push({ x: me.x, z: me.z, ry: me.ry, life: 0.45, owner: myId }); socket.emit('shoot', { x: me.x, z: me.z, ry: me.ry }); }
+    window.addEventListener('keydown', e => { const k = e.key.toLowerCase(); if (listeningAction) { e.preventDefault(); cfg.binds[listeningAction] = k; listeningAction = null; saveCfg(); renderBinds(); return; } if (k === 'm') { toggleSet(document.getElementById('setModal').style.display !== 'flex'); return; } keys[k] = true; if (k === cfg.binds.shoot && document.getElementById('setModal').style.display !== 'flex') fireLaser(); });
+    window.addEventListener('keyup', e => keys[e.key.toLowerCase()] = false);
+    function bindT(id, act, isFire) { const el = document.getElementById(id); const start = e => { e.preventDefault(); if (isFire) fireLaser(); else tAct[act] = true; }; const end = e => { e.preventDefault(); tAct[act] = false; }; el.addEventListener('touchstart', start); el.addEventListener('touchend', end); el.addEventListener('mousedown', start); el.addEventListener('mouseup', end); }
+    bindT('tF', 'fwd'); bindT('tB', 'back'); bindT('tL', 'left'); bindT('tR', 'right'); bindT('tRL', 'rotL'); bindT('tRR', 'rotR'); bindT('tShoot', 'shoot', true);
+    updCfg(); renderBinds();
+    let lastTime = performance.now(), lastEmit = 0, orbSpin = 0, frames = 0, fpsTimer = performance.now();
+    function loop(now) {
+      requestAnimationFrame(loop);
+      const dt = Math.min((now - lastTime) / 1000, 0.05); lastTime = now;
+      frames++; if (now - fpsTimer >= 500) { document.getElementById('fpsTxt').innerText = Math.round((frames * 1000) / (now - fpsTimer)) + ' FPS'; frames = 0; fpsTimer = now; }
+      orbSpin += 2.4 * dt;
+      Object.values(players).forEach(p => { if (p.id !== myId && p.tx !== undefined) { p.x += (p.tx - p.x) * Math.min(1, 18 * dt); p.z += (p.tz - p.z) * Math.min(1, 18 * dt); p.ry += (p.try - p.ry) * Math.min(1, 18 * dt); } });
+      const me = players[myId]; const modalOpen = document.getElementById('setModal').style.display === 'flex';
+      if (me && !modalOpen) {
+        let moved = false; const rSpd = 2.8 * cfg.sens * dt;
+        if (keys[cfg.binds.rotL] || tAct.rotL) { me.ry += rSpd; moved = true; }
+        if (keys[cfg.binds.rotR] || tAct.rotR) { me.ry -= rSpd; moved = true; }
+        const spd = 8.5 * dt, fx = -Math.sin(me.ry), fz = -Math.cos(me.ry), rx = Math.cos(me.ry), rz = -Math.sin(me.ry);
+        if (keys[cfg.binds.fwd] || tAct.fwd) { me.x += fx * spd; me.z += fz * spd; moved = true; }
+        if (keys[cfg.binds.back] || tAct.back) { me.x -= fx * spd; me.z -= fz * spd; moved = true; }
+        if (keys[cfg.binds.right] || tAct.right) { me.x += rx * spd; me.z += rz * spd; moved = true; }
+        if (keys[cfg.binds.left] || tAct.left) { me.x -= rx * spd; me.z -= rz * spd; moved = true; }
+        me.x = Math.max(-18.5, Math.min(18.5, me.x)); me.z = Math.max(-18.5, Math.min(18.5, me.z));
+        if (moved && now - lastEmit > 33) { lastEmit = now; socket.emit('move', { x: me.x, z: me.z, ry: me.ry }); }
+      }
+      gl.clearColor(0.03, 0.05, 0.09, 1); gl.clear(gl.COLOR_BUFFER_BIT | gl.DEPTH_BUFFER_BIT);
+      gl.uniformMatrix4fv(uProj, false, matProj(cfg.fov, cv.width / cv.height));
+      const cx = me ? me.x + Math.sin(me.ry) * 6.5 : 0, cz = me ? me.z + Math.cos(me.ry) * 6.5 : 10;
+      gl.uniformMatrix4fv(uView, false, matLook(cx, 4.2, cz, me ? me.x : 0, 1.1, me ? me.z : 0));
+      drawBox(0, -0.1, 0, 0, 20, 0.1, 20, 0.07, 0.11, 0.18, 1);
+      drawBox(0, 1, -20, 0, 20, 1, 0.3, 0.15, 0.25, 0.4); drawBox(0, 1, 20, 0, 20, 1, 0.3, 0.15, 0.25, 0.4);
+      drawBox(-20, 1, 0, 0, 0.3, 1, 20, 0.15, 0.25, 0.4); drawBox(20, 1, 0, 0, 0.3, 1, 20, 0.15, 0.25, 0.4);
+      pillars.forEach(pt => { drawBox(pt.x, 1.5, pt.z, 0, 1.1, 1.5, 1.1, 0.14, 0.19, 0.28); drawBox(pt.x, 2.5, pt.z, 0, 1.15, 0.08, 1.15, 0.22, 0.74, 0.97); });
+      orbs.forEach(o => drawBox(o.x, 0.7 + Math.sin(orbSpin + o.id) * 0.15, o.z, orbSpin, 0.35, 0.35, 0.35, 0.95, 0.78, 0.2));
+      Object.values(players).forEach(p => { const c = p.color || { r: 0.25, g: 0.72, b: 0.31 }; drawBox(p.x, 0.65, p.z, p.ry, 0.45, 0.65, 0.35, c.r, c.g, c.b); drawBox(p.x, 1.55, p.z, p.ry, 0.3, 0.3, 0.3, 0.9, 0.92, 0.96); drawBox(p.x - Math.sin(p.ry)*0.25, 1.58, p.z - Math.cos(p.ry)*0.25, p.ry, 0.22, 0.08, 0.12, 0.22, 0.85, 0.98); });
+      lasers.forEach(l => {
+        l.x -= Math.sin(l.ry) * 48 * dt; l.z -= Math.cos(l.ry) * 48 * dt; l.life -= dt;
+        drawBox(l.x, 1.0, l.z, l.ry, 0.08, 0.08, 0.7, 1.0, 0.25, 0.25);
+        if (l.owner === myId) Object.values(players).forEach(t => { if (t.id !== myId && Math.hypot(l.x - t.x, l.z - t.z) < 0.85) { l.life = 0; socket.emit('hit', t.id); } });
+      });
+      lasers = lasers.filter(l => l.life > 0);
+    }
+    requestAnimationFrame(loop);
+  </script>
+</body>
+</html>
